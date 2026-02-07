@@ -19,15 +19,25 @@ from mcp.types import (
 from mcp.server import Server, NotificationOptions
 from mcp.server.models import InitializationOptions
 import mcp.server.stdio
-import chromadb
-from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
 import glob
 from importlib import metadata
-from langchain_community.document_loaders import PyPDFLoader
 
-# ============================================================
-# Logging
-# ============================================================
+# Optional ChromaDB import
+CHROMADB_AVAILABLE = False
+try:
+    import chromadb
+    from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
+    CHROMADB_AVAILABLE = True
+except ImportError:
+    pass
+
+# Optional PyPDFLoader import
+PYPDF_AVAILABLE = False
+try:
+    from langchain_community.document_loaders import PyPDFLoader
+    PYPDF_AVAILABLE = True
+except ImportError:
+    pass
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("document-search-mcp")
@@ -41,41 +51,46 @@ dotenv.load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
 # ============================================================
+
+# ============================================================
 # Initialize server
 # ============================================================
 
 server = Server("document-search")
 
 # ============================================================
-# Initialize ChromaDB client
+# Initialize ChromaDB client (optional)
 # ============================================================
 
 client = None
 embedding_function = None
 collection = None
 
-try:
-    client = chromadb.PersistentClient(path="./chroma_db")
-    logger.info("Successfully connected to ChromaDB")
-    
-    # Initialize OpenAI embedding function
-    if OPENAI_API_KEY:
-        embedding_function = OpenAIEmbeddingFunction(
-            api_key=OPENAI_API_KEY,
-            model_name="text-embedding-3-small"
-        )
-        logger.info("Successfully initialized OpenAI embedding function")
+if CHROMADB_AVAILABLE:
+    try:
+        client = chromadb.PersistentClient(path="./chroma_db")
+        logger.info("Successfully connected to ChromaDB")
         
-        # Get the collection
-        collection = client.get_collection(
-            name="pdf_collection",
-            embedding_function=embedding_function
-        )
-        logger.info(f"Successfully connected to collection with {collection.count()} documents")
-    else:
-        logger.warning("OpenAI API key is not set - embedding function not initialized")
-except Exception as e:
-    logger.error(f"Error initializing components: {e}")
+        # Initialize OpenAI embedding function
+        if OPENAI_API_KEY:
+            embedding_function = OpenAIEmbeddingFunction(
+                api_key=OPENAI_API_KEY,
+                model_name="text-embedding-3-small"
+            )
+            logger.info("Successfully initialized OpenAI embedding function")
+            
+            # Get the collection
+            collection = client.get_collection(
+                name="pdf_collection",
+                embedding_function=embedding_function
+            )
+            logger.info(f"Successfully connected to collection with {collection.count()} documents")
+        else:
+            logger.warning("OpenAI API key is not set - embedding function not initialized")
+    except Exception as e:
+        logger.warning(f"ChromaDB initialization failed (continuing without it): {e}")
+else:
+    logger.info("ChromaDB not available - document search features will be disabled")
 
 # ============================================================
 # Format search result helper function for query_document tool

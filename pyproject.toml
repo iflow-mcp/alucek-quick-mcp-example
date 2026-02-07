@@ -1,7 +1,7 @@
 [project]
-name = "simple-mcp-examples"
+name = "iflow-mcp_alucek-simple-mcp-examples"
 version = "0.1.0"
-description = "Add your description here"
+description = "MCP server for document search with RAG capabilities using ChromaDB"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -16,3 +16,13 @@ dependencies = [
     "openai>=1.65.2",
     "pypdf>=5.3.1",
 ]
+
+[project.scripts]
+mcp-server = "mcp_server:main"
+
+[tool.setuptools]
+py-modules = ["mcp_server", "client"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mcp_server.py", "client.py"]
